@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa de Grupos - Bogotá</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bajo: #7D8C6B;
+    --bajo-light: #edf0e8;
+    --bajo-mid: #9aab85;
+    --medio: #E8B84B;
+    --medio-light: #fdf6e0;
+    --medio-mid: #f0ca6a;
+    --alto: #E05A1A;
+    --alto-light: #fdeee5;
+    --alto-mid: #f07840;
+    --critico: #b71c1c;
+    --critico-light: #ffebee;
+    --header-bg: #042B0B;
+    --sidebar-bg: #F7EFE6;
+    --card-shadow: 0 2px 8px rgba(0,0,0,0.10);
+    --font-main: 'Barlow', sans-serif;
+    --font-display: 'Barlow Condensed', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-main); background: #F7EFE6; color: #1a1a1a; min-height: 100vh; }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--header-bg);
+    color: #fff;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    position: sticky; top: 0; z-index: 1000;
+  }
+  header .logo { font-family: var(--font-display); font-size: 26px; font-weight: 800; letter-spacing: 1px; color: #a5d6a7; }
+  header h1 { font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: .5px; }
+  header p { font-size: 12px; color: #a5d6a7; margin-top: 2px; }
+  .legend-header {
+    margin-left: auto;
+    display: flex; gap: 14px; align-items: center;
+  }
+  .leg-item { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+  .leg-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); }
+
+  /* ── LAYOUT ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 460px;
+    grid-template-rows: calc(100vh - 70px);
+    gap: 16px;
+    padding: 16px 20px;
+    max-width: 1800px;
+    margin: 0 auto;
+    height: calc(100vh - 70px);
+  }
+
+  /* ── MAP ── */
+  #map-container {
+    grid-column: 1;
+    grid-row: 1;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.18);
+    border: 3px solid var(--header-bg);
+    height: 100%;
+  }
+  #map { width: 100%; height: 100%; }
+
+  /* ── RISK TABS ── */
+  .risk-panel {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: white;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--card-shadow);
+    border: 2px solid #dde0da;
+    height: 100%;
+  }
+  .risk-tabs {
+    display: flex;
+    border-bottom: 2px solid #e0e0e0;
+    background: #f8f9f6;
+  }
+  .risk-tab {
+    flex: 1;
+    padding: 10px 6px;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    letter-spacing: .5px;
+    transition: all .2s;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    text-transform: uppercase;
+  }
+  .risk-tab.bajo { color: var(--bajo); }
+  .risk-tab.bajo.active { background: var(--bajo-light); border-bottom-color: var(--bajo); }
+  .risk-tab.medio { color: #b87d00; }
+  .risk-tab.medio.active { background: var(--medio-light); border-bottom-color: var(--medio); }
+  .risk-tab.alto { color: var(--alto); }
+  .risk-tab.alto.active { background: var(--alto-light); border-bottom-color: var(--alto); }
+  .risk-tab:hover { opacity: .8; }
+  .risk-content { flex: 1; overflow-y: auto; padding: 12px; display: none; }
+  .risk-content.active { display: block; }
+
+  /* ── GROUP CARDS ── */
+  .group-card {
+    border-radius: 10px;
+    margin-bottom: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,.08);
+    border: 1px solid rgba(0,0,0,.08);
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .group-card:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,.14); }
+  .group-card.bajo .card-header { background: var(--bajo); }
+  .group-card.medio .card-header { background: #E8B84B; }
+  .group-card.alto .card-header { background: var(--alto); }
+  .card-header {
+    padding: 8px 12px;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-num {
+    background: rgba(255,255,255,.25);
+    border-radius: 50%;
+    width: 24px; height: 24px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .card-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .3px;
+  }
+  .card-body { background: white; }
+  .drug-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 12px;
+    font-size: 11.5px;
+    border-bottom: 1px solid #f0f0f0;
+    gap: 6px;
+  }
+  .drug-row:last-child { border-bottom: none; }
+  .drug-name { font-weight: 600; color: #333; flex: 1; }
+  .drug-addr { color: #666; text-align: right; font-size: 11px; }
+
+  /* ── LEAFLET CUSTOM MARKERS ── */
+  .custom-marker {
+    display: flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    color: white;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35);
+    border: 2.5px solid white;
+  }
+  .leaflet-popup-content-wrapper { border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.2); }
+  .leaflet-popup-content { margin: 0; padding: 0; font-family: var(--font-main); }
+  .popup-header {
+    padding: 10px 14px;
+    color: white;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 10px 10px 0 0;
+  }
+  .popup-rows { padding: 8px 14px 10px; }
+  .popup-row { font-size: 12px; padding: 3px 0; border-bottom: 1px solid #f0f0f0; display: flex; gap: 6px; }
+  .popup-row:last-child { border-bottom: none; }
+  .popup-dname { font-weight: 600; flex: 1; }
+  .popup-addr { color: #777; font-size: 11px; text-align: right; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📍</div>
+  <div>
+    <h1>Trade &amp; Shopper Security Routes</h1>
+    <p>18 grupos · Clasificación por nivel de riesgo · Supervisores asignados</p>
+  </div>
+  <div class="legend-header">
+    <div class="leg-item"><div class="leg-dot" style="background:#7D8C6B"></div>BAJO</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#E8B84B"></div>MEDIO</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#E05A1A"></div>ALTO</div>
+  </div>
+</header>
+
+<div class="main-grid">
+  <div id="map-container"><div id="map"></div></div>
+
+  <!-- Side panel -->
+  <div class="risk-panel">
+    <div class="risk-tabs">
+      <button class="risk-tab bajo active" onclick="switchTab('bajo')">🟢 Bajo</button>
+      <button class="risk-tab medio" onclick="switchTab('medio')">🟡 Medio</button>
+      <button class="risk-tab alto" onclick="switchTab('alto')">🟠 Alto</button>
+    </div>
+    <div class="risk-content bajo active" id="content-bajo"></div>
+    <div class="risk-content medio" id="content-medio"></div>
+    <div class="risk-content alto" id="content-alto"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const GROUPS = [
+  {
+    id:1, name:"Edgar Delgado", risk:"medio",
+    lat:4.7180, lng:-74.0310,
+    stores:[
+      {name:"Farmatodo Calle 147",addr:"AV 19 146-81"},
+      {name:"Cruz Verde C.C Caobos",addr:"Calle 147 17-95"},
+      {name:"Drog. Medisalud #1",addr:"AK. 19 147-25 LC.001(Blas Margari)"},
+      {name:"Drogas Más Rebajas 145A",addr:"CR.17 145A-70(B.Corfitos)"},
+      {name:"Rebaja 221 Bogotá Caobos",addr:"AV CR 19 143A-38"},
+    ]
+  },
+  {
+    id:2, name:"Manuela Uribe", risk:"medio",
+    lat:4.6910, lng:-74.0580,
+    stores:[
+      {name:"Farmatodo Bélmira",addr:"AV 9 #139-88"},
+      {name:"Locatel Certiotos",addr:"AV CRA 9 #139-47"},
+      {name:"Cafam Lisboa",addr:"CLL 134 #10-48"},
+      {name:"Rebaja El Bosque",addr:"Calle 134 78 #18 local 18"},
+      {name:"Drog Compensar Los Cobos",addr:"CRA 9 #131 440 dentro de la Clínica Cobos"},
+    ]
+  },
+  {
+    id:3, name:"Maite Gomez", risk:"alto",
+    lat:4.6780, lng:-74.0480,
+    stores:[
+      {name:"Droguería Bristol Plus S3",addr:"CR.11 #93-89 (B.Chico Norte)"},
+      {name:"Colsubsidio D La Cabrera P1811",addr:"CL 90 11-40 (La Cabrera)"},
+      {name:"D Cruz Verde 773 Farallones P2796",addr:"CL 90 13A-08"},
+      {name:"D La Rebaja Plus 81 Chico P4558",addr:"CRA 14 89-48"},
+      {name:"Colsubsidio D Indep Chico P1811",addr:"CL 90 15-51"},
+    ]
+  },
+  {
+    id:4, name:"Sonia Tuso", risk:"alto",
+    lat:4.6580, lng:-74.0580,
+    stores:[
+      {name:"Droguería Salud Farma Antiguo LC",addr:"CR.16 #82-92 LC.4"},
+      {name:"D'Farmacenter D16 P4850",addr:"CL 16 NO. 82-52"},
+      {name:"D Cruz Verde 1383 Country CR16 P4942",addr:"CRA 16 #82-48"},
+      {name:"Alemana 226 Bogotá",addr:"CL 82-50"},
+      {name:"D La Rebaja Plus N2 Country P4558",addr:"CR 15 80-88 Country"},
+    ]
+  },
+  {
+    id:5, name:"Fernando Pulido", risk:"alto",
+    lat:4.7320, lng:-74.0980,
+    stores:[
+      {name:"Olímpica Autonorte",addr:"KM 21 La Caro Chía"},
+      {name:"Cruz Verde Plaza Mayor",addr:"AV Pradilla 5-31 E Chía"},
+      {name:"Salud Market",addr:"CRA 3 Este 20-84"},
+      {name:"Alemana 237",addr:"AV Pradilla 2 Este 71CC Sabana Norte"},
+      {name:"La Rebaodo Variante Chía",addr:"Varia Chía-Cota Vpda La Balsa"},
+    ]
+  },
+  {
+    id:6, name:"Franci Morantes", risk:"medio",
+    lat:4.6290, lng:-74.1150,
+    stores:[
+      {name:"Cruz Verde Castilla P4843",addr:"CR 78 B 54 LC 2"},
+      {name:"D La Rebaja Plus N73 Castilla 1 P4858",addr:"CR 77 BA 32"},
+      {name:"Droguería Marka Pharma",addr:"CL 8C 79C 95"},
+      {name:"Drog. Quindefarma",addr:"CR 80 8A-26 (B.Castilla)"},
+      {name:"Droguería MM2",addr:"CL 8C #8-17 (B.Valladolid)"},
+    ]
+  },
+  {
+    id:7, name:"Zaira Cubillos", risk:"bajo",
+    lat:4.6720, lng:-74.1560,
+    stores:[
+      {name:"Cafam Fontibón",addr:"Calle 19 99-41"},
+      {name:"Rebaja No.8 Fontibón 2 CPA 99",addr:"Carrera 99 NO 17-20"},
+      {name:"Rebaja Plus No.22 Bogotá Fontibón 1 CRA100",addr:"CR 100 18-84"},
+      {name:"Olímpica 480-Superdroguería Fontibón",addr:"CL 27 100 29 B Fontibón"},
+      {name:"Droguería Pharmaworld Sucursal #3",addr:"CL 18 102-5(B.Fontibón Centro)"},
+    ]
+  },
+  {
+    id:8, name:"Jhon Briceño", risk:"medio",
+    lat:4.6630, lng:-74.1270,
+    stores:[
+      {name:"Farmatodo 19 - Hayuelos",addr:"CR 90 23J-22"},
+      {name:"Drog. Minimarket Hayuelos",addr:"Calle 22A 93-32 (B.Capellania)"},
+      {name:"Drog. INC. Colsubsidio D484 Hayuelos No2",addr:"CL 20 82-52"},
+      {name:"Colsubsidio D167 - Hayuelos Bogotá",addr:"CL 20 82-52 LC 1-73"},
+      {name:"Cruz Verde 797 Hayuelos",addr:"Calle 20 82 52 Local 1131"},
+    ]
+  },
+  {
+    id:9, name:"Mayra Junco", risk:"bajo",
+    lat:4.7100, lng:-74.0580,
+    stores:[
+      {name:"Drog Minimarket Santa Bárbara",addr:"CLL 116 19-36"},
+      {name:"Drog. Alcosto 116",addr:"CRA 18 #116-24 LC 4"},
+      {name:"Cruz Verde Santa Bárbara Occidental",addr:"Av. 19 #120-91 LC 1"},
+      {name:"Colsubsidio Eco 22",addr:"Calle 122 #18 C 57"},
+      {name:"Farmatodo Calle 127",addr:"CL 127 17A-27"},
+    ]
+  },
+  {
+    id:10, name:"Alexander Gutierrez", risk:"bajo",
+    lat:4.7380, lng:-74.0400,
+    stores:[
+      {name:"Olímpica Santa Ana",addr:"Carrera 7 108-44"},
+      {name:"Drog Farmacenter Santana",addr:"CR.7 113-54 (B.Usaquén)"},
+      {name:"Cafam Tierra Firme",addr:"AV CRA 9 115-06"},
+      {name:"Locatel Hacienda Santa Bárbara",addr:"CR 7 115 60 LC 201 al 211"},
+      {name:"Farmatodo Usaquén",addr:"CRA 7 NO 115-50 LOC 103"},
+    ]
+  },
+  {
+    id:11, name:"Sebastian Muñoz", risk:"medio",
+    lat:4.6370, lng:-74.0900,
+    stores:[
+      {name:"Farmatodo Colina",addr:"AV Boyacá Calle 138 Esquina"},
+      {name:"Olímpica Colina",addr:"CC Portoalegre"},
+      {name:"Rebaja Plus Colina",addr:"CRA 58 #137 A 30"},
+      {name:"Cruz Verde CC Colina",addr:"CC Colina"},
+      {name:"Cafam Éxito Colina",addr:"AV CRA 72 #146"},
+    ]
+  },
+  {
+    id:12, name:"Yised Baron", risk:"alto",
+    lat:4.5980, lng:-74.1070,
+    stores:[
+      {name:"Drog. San Pedro Plaza",addr:"CL 187 50-60 LC 1-09 (B San Pedro)"},
+      {name:"Drog. Plaza Norte",addr:"CL 186 58-50 (B.Guicalan)"},
+      {name:"Colsubsidio Droguería INC C.C Santafe",addr:"CL 185 45-03 LC 158"},
+      {name:"Cafam 2486 Bogotá CC Santafe",addr:"Calle 185 45-03 CC Santafe"},
+      {name:"Farmatodo C.C Santafe",addr:"CL 185 45 03 LC 3 29 Ccial Sta Fe"},
+    ]
+  },
+  {
+    id:13, name:"Felipe Rengifo", risk:"bajo",
+    lat:4.6180, lng:-74.1000,
+    stores:[
+      {name:"Drog. Farma S.O.S Droguerías 4",addr:"Calle 160-59-04 Local 1"},
+      {name:"Drog. Confortfarma #3",addr:"CL 160 C1-22"},
+      {name:"Drog. Gilmar",addr:"CR 62918A-21"},
+      {name:"Drog.Sfarma Droguerías N 6",addr:"CL 167 62-10"},
+      {name:"Farmatodo Britalia Norte",addr:"Calle 167 #73-02"},
+    ]
+  },
+  {
+    id:14, name:"Jose Cumbe", risk:"bajo",
+    lat:4.6590, lng:-74.1430,
+    stores:[
+      {name:"Droguería Farmahorro",addr:"Calle 152B #111-04"},
+      {name:"Droguería Farmasara",addr:"Calle 150C Bis #103F 54"},
+      {name:"Colsubsidio Plaza Imperial",addr:"CC Plaza Imperial"},
+      {name:"Cruz Verde Plaza Imperial",addr:"CC Plaza Imperial"},
+      {name:"Cruz Verde Jumbo Suba",addr:"Calle 146A #106-20"},
+    ]
+  },
+  {
+    id:15, name:"Jessica Pulido", risk:"medio",
+    lat:4.5850, lng:-74.1250,
+    stores:[
+      {name:"Droguería Qualityfarma",addr:"CR 69 #63B-29 (B.Bosque Popular)"},
+      {name:"Drogas La 61",addr:"Calle 63C 69-99 (B.Bosque Popular)"},
+      {name:"Drog. M y M",addr:"CL 63C 69P-05 (B.Bosque Popular)"},
+      {name:"Rebaja 2N9 Rebaja No.23 Bogotá",addr:"Estrada 2 La Placita AV Rojas 64-02"},
+      {name:"Cruz Verde 676 AV Rojas",addr:"Avenida Calle 72 70-13"},
+    ]
+  },
+  {
+    id:16, name:"Eliana Zambrano", risk:"bajo",
+    lat:4.7020, lng:-74.0620,
+    stores:[
+      {name:"Cruz Verde-Cruz Verde Acuña Bulevar Niza",addr:"CR 58 128A-97"},
+      {name:"Colsubsidio-Drog. CO Bulevar Niza",addr:"CR 58 127 59 LC1108"},
+      {name:"Cafam - Drog. Cafam Niza Carol Bog.",addr:"AV CL 127 60-26 LC 30"},
+      {name:"Drog. Lindaraja",addr:"AV.SUBA 127A-118. BULEVAR"},
+      {name:"Drog. Calatrava Principal",addr:"AV.SUBA 127A-48 LOC.2 (B.NIZA)"},
+    ]
+  },
+  {
+    id:17, name:"Andrea Bulla", risk:"alto",
+    lat:4.5780, lng:-74.1100,
+    stores:[
+      {name:"Drog. Super Drog. Restrepo",addr:"CR.24 13-16 Sur (B.Restrepo)"},
+      {name:"Alemana 185 Bogotá",addr:"Calle 16 Sur 22-58"},
+      {name:"Alemana 198 Bogotá",addr:"Calle 16 Sur 22-60"},
+      {name:"Droguería Superfarma Plus",addr:"CR.19 18-65 Sur LC.10 (B.Restrepo)"},
+      {name:"Drog. Sfarma Droguerías #24 Restrepo",addr:"CRA 17 N°18-84 Sur Restrepo"},
+    ]
+  },
+  {
+    id:18, name:"Carlos Andrade", risk:"bajo",
+    lat:4.5680, lng:-74.1380,
+    stores:[
+      {name:"D Cruz Verde Chico P2796",addr:"CR 15 95 08"},
+      {name:"D Farmatodo Country P4850",addr:"CR 15 94-72"},
+      {name:"D Cruz Verde 856 Rincón Del Chico P4942",addr:"Calle 15 #94-38"},
+      {name:"D Cruz Verde CC 93 P4942",addr:"CRA 15 #93-68"},
+      {name:"Droguería Cruz Azul 93",addr:"Calle 93 #15-45"},
+    ]
+  },
+];
+
+// ── COLOR MAP ──────────────────────────────────────────────────────────────────
+const COLORS = { bajo:"#7D8C6B", medio:"#E8B84B", alto:"#E05A1A", critico:"#b71c1c" };
+const ZONE_COLORS = { bajo:"#7D8C6B", medio:"#E8B84B", alto:"#E05A1A", critico:"#b71c1c" };
+
+// ── INIT MAP ──────────────────────────────────────────────────────────────────
+const map = L.map('map', { center:[4.6550, -74.0820], zoom:11 });
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'© OpenStreetMap contributors', maxZoom:18
+}).addTo(map);
+
+// ── BUILD SIDE CARDS & MARKERS ────────────────────────────────────────────────
+const counters = { bajo:0, medio:0, alto:0 };
+const markers = {};
+
+GROUPS.forEach(g => {
+  counters[g.risk]++;
+
+  // Marker
+  const col = COLORS[g.risk];
+  const icon = L.divIcon({
+    className:'',
+    html:`<div class="custom-marker" style="background:${col}">${g.id}</div>`,
+    iconSize:[30,30], iconAnchor:[15,15], popupAnchor:[0,-18]
+  });
+
+  const popupHTML = `
+    <div class="popup-header" style="background:${col}">${g.id}. ${g.name}</div>
+    <div class="popup-rows">${g.stores.map(s=>`
+      <div class="popup-row">
+        <span class="popup-dname">${s.name}</span>
+        <span class="popup-addr">${s.addr}</span>
+      </div>`).join('')}
+    </div>`;
+
+  const m = L.marker([g.lat, g.lng], {icon}).addTo(map).bindPopup(popupHTML, {maxWidth:320});
+  markers[g.id] = m;
+
+  // Zone circle
+  L.circle([g.lat, g.lng], {
+    radius: 1500,
+    color: ZONE_COLORS[g.risk],
+    fillColor: ZONE_COLORS[g.risk],
+    fillOpacity: 0.08,
+    weight: 2,
+    dashArray: '6 4',
+    opacity: 0.5
+  }).addTo(map).bindTooltip(`Zona ${g.id} — ${g.name}`, {permanent:false});
+
+  // Side card
+  const cardDiv = document.createElement('div');
+  cardDiv.className = `group-card ${g.risk}`;
+  cardDiv.innerHTML = `
+    <div class="card-header">
+      <div class="card-num">${g.id}</div>
+      <div class="card-title">${g.name}</div>
+    </div>
+    <div class="card-body">
+      ${g.stores.map(s=>`
+        <div class="drug-row">
+          <span class="drug-name">${s.name}</span>
+          <span class="drug-addr">${s.addr}</span>
+        </div>`).join('')}
+    </div>`;
+  cardDiv.addEventListener('click', ()=>{
+    map.setView([g.lat, g.lng], 14, {animate:true});
+    markers[g.id].openPopup();
+  });
+  document.getElementById(`content-${g.risk}`).appendChild(cardDiv);
+});
+
+// ── TAB SWITCH ────────────────────────────────────────────────────────────────
+function switchTab(risk) {
+  document.querySelectorAll('.risk-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.risk-content').forEach(c=>c.classList.remove('active'));
+  document.querySelector(`.risk-tab.${risk}`).classList.add('active');
+  document.getElementById(`content-${risk}`).classList.add('active');
+}
+</script>
+</body>
+</html>
